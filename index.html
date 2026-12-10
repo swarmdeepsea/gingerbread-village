@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1535">
+<title>Droid Express Gingerbread Village</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--night:#0f1535;--dusk:#2a2352;--plum:#4a2c5e;--icing:#fff6e6;--candle:#ffc766;--ginger:#b86a35;--gd:#8a4a24}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--night);overflow:hidden;overscroll-behavior:none}
+body{font-family:"Mountains of Christmas",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--icing);-webkit-tap-highlight-color:transparent}
+#app{position:fixed;inset:0;height:100vh;height:100dvh;overflow:hidden;background:linear-gradient(var(--night),var(--dusk));touch-action:manipulation}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+#top{position:absolute;left:0;right:0;top:max(8px,env(safe-area-inset-top));z-index:3;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 12px;pointer-events:none}
+#title{margin:0;padding:0;text-align:center;font-size:clamp(22px,5.2vw,40px);line-height:1.1;font-weight:700;letter-spacing:.5px;color:var(--icing);text-shadow:0 0 6px rgba(255,199,102,.9),0 0 18px rgba(255,199,102,.55),0 2px 0 rgba(74,44,94,.8)}
+#hotspots{position:absolute;inset:0;pointer-events:none;z-index:2}
+#hotspots button{position:absolute;margin:0;padding:0;border:0;background:transparent;border-radius:14px;cursor:pointer;pointer-events:auto;touch-action:manipulation;min-width:44px;min-height:44px;-webkit-appearance:none;appearance:none}
+#hotspots button:focus-visible{outline:3px solid var(--icing);outline-offset:3px;box-shadow:0 0 0 6px rgba(255,199,102,.45)}
+#bubble{position:absolute;left:0;top:0;z-index:4;max-width:min(260px,calc(100% - 16px));padding:10px 14px;background:var(--icing);color:#5a2f14;border:3px solid var(--candle);border-radius:18px;font:700 clamp(16px,4.2vw,19px)/1.2 "Mountains of Christmas",system-ui,sans-serif;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.4),0 0 22px rgba(255,199,102,.45);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+#bubble.on{opacity:1;visibility:visible}
+#bubble::after{content:"";position:absolute;left:var(--tx,50%);bottom:-13px;width:18px;height:18px;margin-left:-9px;background:var(--icing);border:solid var(--candle);border-width:0 3px 3px 0;transform:rotate(45deg) skew(8deg,8deg);border-bottom-right-radius:6px}
+#snowBtn{pointer-events:auto;display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:10px 22px 10px 14px;border:3px solid var(--candle);border-radius:999px;background:var(--icing);color:var(--plum);font:700 clamp(17px,4.6vw,21px)/1 "Mountains of Christmas",system-ui,sans-serif;white-space:nowrap;cursor:pointer;touch-action:manipulation;box-shadow:0 4px 0 var(--gd),0 8px 20px rgba(0,0,0,.4);transition:transform .12s,box-shadow .12s}
+#snowBtn::before{content:"";flex:none;width:22px;height:22px;border-radius:50% 50% 45% 45%;background:radial-gradient(circle at 35% 30%,#fff9 0 14%,transparent 16%),#e8465a;box-shadow:0 0 10px #e8465a99,inset 0 -3px 0 #0002;transition:background .3s,box-shadow .3s}
+#snowBtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--gd),0 4px 12px rgba(0,0,0,.4)}
+#snowBtn.hard::before{background:radial-gradient(circle at 35% 30%,#fff9 0 14%,transparent 16%),#6aa8ff;box-shadow:0 0 14px #6aa8ff}
+#snowBtn:focus-visible{outline:3px solid var(--icing);outline-offset:4px}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion:reduce){#bubble,#snowBtn{transition:none}}
+.rm #bubble,.rm #snowBtn{transition:none}
+
+</style>
+</head>
+<body>
+<main id="app">
+  <header id="top">
+    <h1 id="title">Droid Express Gingerbread Village</h1>
+    <button id="snowBtn" type="button" aria-pressed="false">Make it snow harder</button>
+  </header>
+  <canvas id="scene" role="img" aria-label="A snowy night village of gingerbread houses with glowing gumdrop lights. A little gingerbread train, the Droid Express, loops through the village while snow falls."></canvas>
+  <div id="hotspots"></div>
+  <div id="bubble" aria-hidden="true"></div>
+  <div id="say" class="sr" aria-live="polite"></div>
+</main>
+<script>
+(()=>{ 'use strict';
+const V = window.Village = {
+  w: 800, h: 600, time: 0, reduced: false, groundY: 360, houses: [],
+  pal: { night:'#0f1535', dusk:'#2a2352', plum:'#4a2c5e', snow:'#eef3ff', snowShade:'#c7d3ee', ginger:'#b86a35', gingerDark:'#8a4a24', icing:'#fff6e6', candle:'#ffc766',
+    red:'#e8465a', green:'#4cc27a', gold:'#ffb934', pink:'#ff8fc0', mint:'#7fe5d0', blue:'#6aa8ff' },
+  track: { len: 1, pointAt() { return { x: 0, y: 0, a: 0, layer: 'back' }; } }
+};
+let aCache = null, aPts = [], aGeo = { cx: 0, cy: 0, rx: 1, ry: 1 }, aStars = [], aTrees = [];
+const aNAMES = ['Cinnamon Cottage', 'Peppermint Post Office', 'Gumdrop Bakery', 'Frosted Chapel', 'Molasses Mill'];
+const aSTYLE = [
+  { s: 1, bh: .62, rh: .5, ex: .14, roof: '#8a3a4a' },
+  { s: 1.12, bh: .5, rh: .36, ex: .14, roof: '#e8465a' },
+  { s: .98, bh: .6, rh: .42, ex: .14, roof: '#4a2c5e' },
+  { s: .86, bh: .8, rh: .62, ex: .5, roof: '#3d5a9e' },
+  { s: 1.0, bh: .7, rh: .4, ex: .3, roof: '#2f7a58' }
+];
+const aGUM = ['red', 'green', 'gold', 'pink', 'mint', 'blue'];
+function aR(n) { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); }
+function aRR(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+// wobbly piped icing: scalloped dollops along a line
+function aIce(c, x1, y1, x2, y2, seed, r) {
+  const L = Math.hypot(x2 - x1, y2 - y1), n = Math.max(2, Math.round(L / (r * 1.7)));
+  c.fillStyle = V.pal.icing;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, w = (aR(seed + i) - .5) * r * .5;
+    c.beginPath(); c.arc(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t + w, r * (.85 + aR(seed + i * 3) * .3), 0, 6.3); c.fill();
+  }
+}
+function aBulb(c, x, y, r, col, a) {
+  c.globalAlpha = a * .3; c.fillStyle = col; c.beginPath(); c.arc(x, y, r * 2.4, 0, 6.3); c.fill();
+  c.globalAlpha = Math.min(1, .4 + a * .6); c.beginPath(); c.arc(x, y, r, 0, 6.3); c.fill();
+  c.globalAlpha = .7 * a; c.fillStyle = '#fff'; c.beginPath(); c.arc(x - r * .3, y - r * .3, r * .3, 0, 6.3); c.fill();
+  c.globalAlpha = 1;
+}
+function aStr(c, x1, y1, x2, y2, sag, n, seed, glow) {
+  c.strokeStyle = '#3a2418'; c.lineWidth = 1; c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 + sag * 2, x2, y2); c.stroke();
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t + sag * 4 * t * (1 - t);
+    const tw = .5 + .5 * Math.sin(V.time * 2.2 + seed + i * 1.7);
+    c.fillStyle = V.pal[aGUM[(i + seed) % 6]];
+    aBulb(c, x, y + 2, 2.6, c.fillStyle, V.reduced ? .8 : (.45 + .55 * tw) * (.55 + .45 * glow));
+  }
+}
+
+V.layout = function () {
+  const w = V.w || 800, h = V.h || 600, P = V.pal, narrow = w < 600;
+  const tall = h / w > 1.3;
+  V.groundY = Math.round(h * (tall ? .66 : .58));
+  const rem = h - V.groundY, n = narrow ? 4 : 5, pick = narrow ? [0, 2, 3, 4] : [0, 1, 2, 3, 4];
+  const slot = (w - 12) / n, old = V.houses;
+  V.houses = pick.map((k, i) => {
+    const st = aSTYLE[k], by = V.groundY + h * .05 + (i % 2) * (narrow ? rem * .09 : rem * .025);
+    let bw = Math.min(slot * (narrow ? .92 : .86), 160) * st.s;
+    bw = Math.min(bw, (by - h * .07) / (st.bh + st.rh + st.ex + .04), slot * 1.02);
+    const bh = bw * st.bh, rh = bw * st.rh, cx = 6 + slot * (i + .5), bx = cx - bw / 2, top = by - bh - rh - bw * st.ex;
+    const ww = bw * .2, wh = bh * .32, wy = by - bh * .76, dw = bw * .22, dh = bh * .56;
+    const win = [{ x: bx + bw * .12, y: wy, w: ww, h: wh }, { x: bx + bw * .68, y: wy, w: ww, h: wh }];
+    if (k === 3) win.push({ x: cx - bw * .09, y: by - bh - rh * .5, w: bw * .18, h: bw * .18 });
+    const chx = k === 3 ? bx + bw * .15 : bx + bw * .72;
+    const o = old[i];
+    return { id: i, k, name: aNAMES[k], cx, x: bx - bw * .08, y: top, w: bw * 1.16, h: by - top, bx, by, bw, bh, rh, st,
+      lit: o ? o.lit : false, glow: o ? o.glow : 0, pulse: 0, windows: win, door: { x: cx - dw / 2, y: by - dh, w: dw, h: dh },
+      chimney: { x: chx + bw * .04, y: by - bh - rh * (k === 3 ? .5 : .45) - bw * .2 } };
+  });
+  // track ellipse in front of the houses, ends hidden under snow tunnels
+  let cy = V.groundY + rem * .6, ry = rem * .27;
+  if (tall) { ry = rem * .32; cy = h - 84 - ry; }
+  const rx = w / 2 - 36, cx = w / 2;
+  aGeo = { cx, cy, rx, ry };
+  const N = 120, per = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
+  aPts = [];
+  const f = u => { const t = u * 6.2832, dx = rx * Math.sin(t), dy = ry * Math.cos(t), a = Math.atan2(dy, dx), s = Math.sin(t);
+    return { x: cx - rx * Math.cos(t), y: cy + ry * s, a, layer: s >= 0 ? 'front' : 'back' }; };
+  for (let i = 0; i <= N; i++) { const p = f(i / N); p.nx = -Math.sin(p.a); p.ny = Math.cos(p.a); aPts.push(p); }
+  V.track = { len: per, pointAt(u) { u = ((u % 1) + 1) % 1; return f(u); } };
+  aStars = []; for (let i = 0; i < 70; i++) aStars.push({ x: aR(i) * w, y: aR(i + 99) * V.groundY * .8, r: .5 + aR(i + 7) * 1.1, p: aR(i + 3) * 6 });
+  aTrees = [];
+  for (let i = 0; i <= n; i++) { const x = 6 + slot * i; aTrees.push({ x, y: V.groundY + h * .035 + (i % 2) * 6, s: (narrow ? .55 : .8) + aR(i + 40) * .3, i }); }
+  // static cache
+  const d = Math.min(window.devicePixelRatio || 1, 2);
+  if (!aCache) aCache = document.createElement('canvas');
+  aCache.width = Math.ceil(w * d); aCache.height = Math.ceil(h * d);
+  const c = aCache.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0);
+  let g = c.createLinearGradient(0, 0, 0, V.groundY);
+  g.addColorStop(0, P.night); g.addColorStop(.6, P.dusk); g.addColorStop(1, P.plum); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  for (const s of aStars) { c.fillStyle = 'rgba(255,246,230,.55)'; c.beginPath(); c.arc(s.x, s.y, s.r * .8, 0, 6.3); c.fill(); }
+  const mx = w * .78, my = Math.max(60, h * .15), mr = Math.min(w, h) * .075;
+  g = c.createRadialGradient(mx, my, mr * .8, mx, my, mr * 4); g.addColorStop(0, 'rgba(255,246,230,.35)'); g.addColorStop(1, 'rgba(255,246,230,0)');
+  c.fillStyle = g; c.fillRect(mx - mr * 4, my - mr * 4, mr * 8, mr * 8);
+  c.fillStyle = P.icing; c.beginPath(); c.arc(mx, my, mr, 0, 6.3); c.fill();
+  c.fillStyle = 'rgba(199,211,238,.55)'; [[-.3, -.2, .22], [.25, .15, .16], [-.1, .4, .12]].forEach(q => { c.beginPath(); c.arc(mx + q[0] * mr, my + q[1] * mr, q[2] * mr, 0, 6.3); c.fill(); });
+  const hill = (base, amp, col, ph, fr) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, h);
+    for (let x = 0; x <= w + 8; x += 8) c.lineTo(x, base - amp * (Math.sin(x * fr + ph) * .6 + Math.sin(x * fr * 2.3 + ph * 2) * .4 + .6));
+    c.lineTo(w, h); c.fill(); };
+  hill(V.groundY - 6, h * .12, '#3b3b78', 1, .006); hill(V.groundY + 6, h * .07, '#8d9bc9', 4, .009);
+  g = c.createLinearGradient(0, V.groundY, 0, h); g.addColorStop(0, '#dfe7f8'); g.addColorStop(1, P.snowShade);
+  c.fillStyle = g; c.beginPath(); c.moveTo(0, h);
+  for (let x = 0; x <= w + 8; x += 8) c.lineTo(x, V.groundY + 10 + Math.sin(x * .02) * 4 + Math.sin(x * .05 + 2) * 2);
+  c.lineTo(w, h); c.fill();
+};
+
+V.update = function (dt) {
+  for (const k of V.houses) {
+    const t = k.lit ? 1 : 0;
+    k.glow = V.reduced ? t : k.glow + (t - k.glow) * Math.min(1, dt * 4);
+    k.pulse = V.reduced ? 0 : Math.max(0, k.pulse - dt * 2.5);
+  }
+};
+V.drawBack = function (c) {
+  if (!aCache) V.layout();
+  c.drawImage(aCache, 0, 0, V.w, V.h);
+  for (let i = 0; i < aStars.length; i += 3) { const s = aStars[i];
+    c.globalAlpha = V.reduced ? .8 : .4 + .6 * Math.abs(Math.sin(V.time * 1.3 + s.p)); c.fillStyle = V.pal.icing;
+    c.beginPath(); c.arc(s.x, s.y, s.r * 1.2, 0, 6.3); c.fill(); }
+  c.globalAlpha = 1;
+};
+V.drawTrack = function (c, layer) {
+  if (!aPts.length) return;
+  for (let i = 0; i < aPts.length - 1; i++) {
+    const p = aPts[i], q = aPts[i + 1];
+    if (p.layer !== layer) continue;
+    if (i % 3 === 0) { c.strokeStyle = V.pal.gingerDark; c.lineWidth = 3; c.beginPath(); c.moveTo(p.x + p.nx * 7, p.y + p.ny * 7); c.lineTo(p.x - p.nx * 7, p.y - p.ny * 7); c.stroke(); }
+  }
+  c.strokeStyle = layer === 'back' ? '#9aa8d0' : V.pal.icing; c.lineWidth = 1.6;
+  for (const s of [-4, 4]) { c.beginPath(); let on = false;
+    for (const p of aPts) { if (p.layer !== layer) { on = false; continue; } const x = p.x + p.nx * s, y = p.y + p.ny * s; on ? c.lineTo(x, y) : c.moveTo(x, y); on = true; }
+    c.stroke(); }
+};
+function aTree(c, t) {
+  const s = t.s * 34, x = t.x, y = t.y;
+  c.fillStyle = V.pal.gingerDark; c.fillRect(x - 3, y - 6, 6, 8);
+  [['#2f7a58', 0, 1], ['#3a8f66', -s * .45, .8], ['#46a173', -s * .85, .6]].forEach(l => {
+    c.fillStyle = l[0]; const w = s * .9 * l[2], yy = y - 6 + l[1] * 1.1;
+    c.beginPath(); c.moveTo(x - w, yy); c.lineTo(x, yy - s * .9); c.lineTo(x + w, yy); c.closePath(); c.fill();
+    aIce(c, x - w, yy, x, yy - s * .9, t.i * 9, 2);
+  });
+  for (let i = 0; i < 5; i++) { const a = aR(t.i * 11 + i); c.fillStyle = V.pal[aGUM[i + t.i & 3 ? (i + t.i) % 6 : 0]];
+    aBulb(c, x + (a - .5) * s * 1.2, y - s * (.2 + aR(t.i + i * 5) * .9), 2.2, c.fillStyle, V.reduced ? .8 : .5 + .5 * Math.sin(V.time * 2 + i + t.i)); }
+}
+function aHouse(c, k) {
+  const P = V.pal, st = k.st, bx = k.bx, by = k.by, bw = k.bw, bh = k.bh, rh = k.rh, cx = k.cx, g = k.glow, o = bw * .1, top = by - bh;
+  const pul = 1 + k.pulse * .04;
+  c.save(); c.translate(cx, by); c.scale(pul, pul); c.translate(-cx, -by);
+  if (g > .01) { const r = c.createRadialGradient(cx, by + 4, 4, cx, by + 4, bw * 1.1); r.addColorStop(0, 'rgba(255,199,102,' + .45 * g + ')'); r.addColorStop(1, 'rgba(255,199,102,0)');
+    c.fillStyle = r; c.beginPath(); c.ellipse(cx, by + 6, bw * 1.1, bw * .3, 0, 0, 6.3); c.fill(); }
+  c.fillStyle = 'rgba(40,40,90,.28)'; c.beginPath(); c.ellipse(cx, by + 2, bw * .62, 5, 0, 0, 6.3); c.fill();
+  // body
+  c.fillStyle = k.k === 4 ? '#a35f30' : P.ginger; aRR(c, bx, top, bw, bh, 3); c.fill();
+  c.fillStyle = 'rgba(138,74,36,.55)';
+  for (let i = 0; i < 14; i++) { c.beginPath(); c.arc(bx + 4 + aR(k.id * 31 + i) * (bw - 8), top + 4 + aR(k.id * 17 + i * 2) * (bh - 8), 1 + aR(i + k.id) * 1.2, 0, 6.3); c.fill(); }
+  c.strokeStyle = 'rgba(255,246,230,.5)'; c.lineWidth = 1.5; c.strokeRect(bx + 1, top + 1, bw - 2, bh - 2);
+  if (k.k === 3) { c.fillStyle = P.icing; for (let i = 0; i < 4; i++) c.fillRect(bx + 3, top + bh * (.2 + i * .2), 3, 6); }
+  // steeple / tower behind roof
+  if (k.k === 3) { const sw = bw * .2, sy = top - rh - bw * .12;
+    c.fillStyle = P.ginger; c.fillRect(cx - sw / 2, sy, sw, bw * .2); c.fillStyle = st.roof;
+    c.beginPath(); c.moveTo(cx - sw * .8, sy); c.lineTo(cx, sy - bw * .3); c.lineTo(cx + sw * .8, sy); c.fill();
+    c.strokeStyle = P.gold; c.lineWidth = 2; c.beginPath(); c.moveTo(cx, sy - bw * .3); c.lineTo(cx, sy - bw * .42); c.moveTo(cx - 4, sy - bw * .37); c.lineTo(cx + 4, sy - bw * .37); c.stroke(); }
+  if (k.k === 4) { const tx = bx + bw * .78, tw = bw * .26, ty = top - rh * .9;
+    c.fillStyle = '#8a4a24'; c.beginPath(); c.moveTo(tx, ty); c.lineTo(tx + tw, ty); c.lineTo(tx + tw * 1.1, top); c.lineTo(tx - tw * .1, top); c.fill();
+    const hx = tx + tw / 2, hy = ty - 4, a = V.reduced ? .5 : V.time * (.6 + g * 1.2);
+    c.strokeStyle = P.icing; c.lineWidth = 3; c.beginPath();
+    for (let j = 0; j < 4; j++) { const q = a + j * 1.5708; c.moveTo(hx, hy); c.lineTo(hx + Math.cos(q) * bw * .3, hy + Math.sin(q) * bw * .3); } c.stroke();
+    c.fillStyle = P.red; c.beginPath(); c.arc(hx, hy, 3, 0, 6.3); c.fill(); }
+  // chimney
+  const chx = k.chimney.x - bw * .04, chy = k.chimney.y;
+  c.fillStyle = '#7a3f1f'; c.fillRect(chx, chy, bw * .1, bw * .22); c.fillStyle = P.icing; c.fillRect(chx - 2, chy - 2, bw * .1 + 4, 4);
+  // roof
+  c.fillStyle = st.roof; c.beginPath(); c.moveTo(bx - o, top); c.lineTo(cx, top - rh); c.lineTo(bx + bw + o, top); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(255,246,230,.16)';
+  for (let r = 1; r < 4; r++) { const yy = top - rh * r / 4.2; c.fillRect(cx - (bw / 2 + o) * (1 - r / 4.2) + 2, yy, (bw + o * 2) * (1 - r / 4.2) - 4, 2); }
+  aIce(c, bx - o, top, cx, top - rh, k.id * 7, 3.2); aIce(c, cx, top - rh, bx + bw + o, top, k.id * 7 + 50, 3.2); aIce(c, bx - o, top + 1, bx + bw + o, top + 1, k.id * 13, 2.6);
+  c.fillStyle = P.snow; c.beginPath(); c.arc(cx, top - rh, 3.5, 0, 6.3); c.fill();
+  // windows
+  for (const w of k.windows) {
+    const r = k.k === 3 && w.y < top;
+    c.fillStyle = '#1b1838'; c.fillRect(w.x - 1.5, w.y - 1.5, w.w + 3, w.h + 3);
+    c.fillStyle = 'rgba(255,199,102,' + (.5 + .5 * g) + ')'; c.fillRect(w.x, w.y, w.w, w.h);
+    if (g > .02) { c.fillStyle = 'rgba(255,240,200,' + .55 * g + ')'; c.fillRect(w.x + w.w * .15, w.y + w.h * .15, w.w * .7, w.h * .7); }
+    c.strokeStyle = P.icing; c.lineWidth = 1.3; c.beginPath(); c.moveTo(w.x + w.w / 2, w.y); c.lineTo(w.x + w.w / 2, w.y + w.h); c.moveTo(w.x, w.y + w.h / 2); c.lineTo(w.x + w.w, w.y + w.h / 2); c.stroke();
+    c.strokeRect(w.x - 1.5, w.y - 1.5, w.w + 3, w.h + 3);
+  }
+  // door
+  const d = k.door; c.fillStyle = P.gingerDark; aRR(c, d.x, d.y, d.w, d.h, d.w * .45); c.fill();
+  c.strokeStyle = P.icing; c.lineWidth = 1.5; aRR(c, d.x, d.y, d.w, d.h, d.w * .45); c.stroke();
+  c.fillStyle = P.gold; c.beginPath(); c.arc(d.x + d.w * .78, d.y + d.h * .6, 1.6, 0, 6.3); c.fill();
+  // style extras
+  if (k.k === 1) { c.fillStyle = P.icing; aRR(c, cx - bw * .3, top + bh * .08, bw * .6, bh * .17, 3); c.fill(); c.fillStyle = P.red; c.font = 'bold ' + Math.max(7, bw * .085) + 'px system-ui'; c.textAlign = 'center'; c.fillText('POST', cx, top + bh * .21);
+    c.fillStyle = P.red; aRR(c, bx + bw + 3, by - 16, 9, 16, 2); c.fill(); }
+  if (k.k === 2) { for (const w of k.windows.slice(0, 2).concat([k.door])) { const x = w.x - 3, ww = w.w + 6;
+      for (let i = 0; i < 4; i++) { c.fillStyle = i & 1 ? P.icing : P.pink; c.fillRect(x + ww * i / 4, w.y - 8, ww / 4, 7); } } }
+  // light strings (eave) + candy cane posts
+  aStr(c, bx - o, top + 3, bx + bw + o, top + 3, 6, Math.max(5, Math.round(bw / 16)), k.id * 2, g);
+  for (const s of [bx - 6, bx + bw + 6]) { c.lineWidth = 3; c.strokeStyle = P.red; c.beginPath(); c.moveTo(s, by); c.lineTo(s, by - 18); c.arc(s + (s < cx ? 4 : -4), by - 18, 4, Math.PI, 0); c.stroke();
+    c.strokeStyle = P.icing; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(s, by); c.lineTo(s, by - 18); c.stroke(); c.setLineDash([]); }
+  c.restore();
+}
+V.drawHouses = function (c) {
+  for (const t of aTrees) aTree(c, t);
+  for (const k of V.houses) aHouse(c, k);
+};
+V.drawFront = function (c) {
+  const w = V.w, h = V.h, P = V.pal, { cx, cy, rx, ry } = aGeo;
+  // tunnel mounds at the ends of the loop hide the layer switch
+  for (const x of [cx - rx, cx + rx]) {
+    c.fillStyle = P.snowShade; c.beginPath(); c.ellipse(x, cy + 6, 42, 38, 0, Math.PI, 0); c.lineTo(x + 42, cy + 6); c.lineTo(x - 42, cy + 6); c.fill();
+    c.fillStyle = P.snow; c.beginPath(); c.ellipse(x, cy - 4, 36, 30, 0, Math.PI * 1.05, Math.PI * 1.95); c.fill();
+    c.fillStyle = P.plum; c.beginPath(); c.ellipse(x, cy + 6, 16, 22, 0, Math.PI, 0); c.fill();
+    c.strokeStyle = P.gingerDark; c.lineWidth = 3; c.beginPath(); c.ellipse(x, cy + 6, 18, 24, 0, Math.PI, 0); c.stroke();
+    aIce(c, x - 20, cy - 12, x + 20, cy - 12, x, 2.2);
+    aBulb(c, x, cy - 32, 3, P.gold, V.reduced ? .8 : .6 + .4 * Math.sin(V.time * 3 + x));
+  }
+  // drift + candy-cane fence
+  const fy = Math.min(h - 18, cy + ry + 26);
+  c.fillStyle = P.snow; c.beginPath(); c.moveTo(0, h);
+  for (let x = 0; x <= w + 10; x += 10) c.lineTo(x, fy + 8 + Math.sin(x * .03) * 4 + Math.sin(x * .09) * 2);
+  c.lineTo(w, h); c.fill();
+  const step = w < 600 ? 26 : 34;
+  for (let x = step / 2, i = 0; x < w; x += step, i++) {
+    c.lineCap = 'round'; c.lineWidth = 4; c.strokeStyle = P.red; c.beginPath(); c.moveTo(x, fy + 12); c.lineTo(x, fy - 8); c.arc(x + 4, fy - 8, 4, Math.PI, 0); c.stroke();
+    c.lineWidth = 1.6; c.strokeStyle = P.icing; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(x, fy + 12); c.lineTo(x, fy - 8); c.stroke(); c.setLineDash([]);
+  }
+  c.lineCap = 'butt';
+  // lamp posts
+  for (const x of [w * .05, w * .95]) { c.fillStyle = '#3a2418'; c.fillRect(x - 2, fy - 40, 4, 50);
+    aBulb(c, x, fy - 44, 5, P.candle, V.reduced ? .9 : .75 + .25 * Math.sin(V.time * 2.7 + x)); }
+};
+V.houseAt = function (x, y) {
+  for (let i = V.houses.length - 1; i >= 0; i--) { const k = V.houses[i]; if (x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h) return k; }
+  return null;
+};
+V.setLit = function (k, on) { if (!k) return; k.lit = !!on; k.pulse = 1; };
+
+/* ===== B: snow + Droid Express train + smoke ===== */
+V.snow = { intensity: 1, boostLeft: 0, boost() { V.snow.boostLeft = Math.min(V.snow.boostLeft + 8, 20); } };
+V.train = { u: 0.1, speed: 0.02 }; // speed in track-fractions per second
+
+const bG = { ginger: '#b86a35', dark: '#8a4a24', icing: '#fff6e6', candle: '#ffc766', snow: '#eef3ff',
+  red: '#e8465a', green: '#4cc27a', gold: '#ffb934', pink: '#ff8fc0', mint: '#7fe5d0', blue: '#6aa8ff' };
+let bF = [], bBase = 60, bMax = 150, bSmoke = [], bHT = [], bEm = 0;
+const bRnd = (a, b) => a + Math.random() * (b - a);
+const bK = () => Math.max(0.7, Math.min(1.15, (V.w || 800) / 760));
+const bZ = [0, 1, 0, 2, 1];
+
+function bRR(c, x, y, w, h, r, fill, stroke) {
+  c.beginPath();
+  c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  c.fillStyle = fill; c.fill();
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1.2; c.stroke(); }
+}
+function bDot(c, x, y, r, fill) { c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fillStyle = fill; c.fill(); }
+function bGlow(c, x, y, r, a) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, 'rgba(255,199,102,' + a + ')'); g.addColorStop(1, 'rgba(255,199,102,0)');
+  c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+}
+function bGumdrop(c, x, y, r, col) {
+  c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.lineTo(x + r, y); c.lineTo(x - r, y); c.closePath();
+  c.fillStyle = col; c.fill();
+  bDot(c, x - r * 0.35, y - r * 0.5, r * 0.22, 'rgba(255,255,255,.6)');
+}
+function bWheel(c, x, y, r, ang) {
+  c.save(); c.translate(x, y); c.rotate(ang);
+  bDot(c, 0, 0, r, bG.icing);
+  c.fillStyle = bG.red;
+  for (let j = 0; j < 3; j++) {
+    const a = j * 2.0944; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r, a, a + 1.0472); c.closePath(); c.fill();
+  }
+  c.beginPath(); c.arc(0, 0, r, 0, 6.2832); c.strokeStyle = bG.dark; c.lineWidth = 0.8; c.stroke();
+  c.restore();
+}
+function bLoc(p, K, lx, ly) {
+  const f = Math.cos(p.a) < 0, a = f ? p.a - Math.PI : p.a, x = (f ? -lx : lx) * K, y = ly * K;
+  return [p.x + x * Math.cos(a) - y * Math.sin(a), p.y + x * Math.sin(a) + y * Math.cos(a)];
+}
+
+function bLoco(c, flip, wa) {
+  const t = V.reduced ? 0 : V.time;
+  // headlight beam
+  const g = c.createLinearGradient(26, 0, 85, 0);
+  g.addColorStop(0, 'rgba(255,199,102,.45)'); g.addColorStop(1, 'rgba(255,199,102,0)');
+  c.fillStyle = g; c.beginPath(); c.moveTo(26, -15); c.lineTo(85, -32); c.lineTo(85, 3); c.closePath(); c.fill();
+  // stack with icing cap
+  bRR(c, -1, -34, 6, 11, 1.5, bG.dark);
+  bRR(c, -3.5, -36.5, 11, 4, 2, bG.icing);
+  // chassis, cab, head
+  bRR(c, -21, -24, 46, 16, 4, bG.ginger, bG.dark);
+  bRR(c, -21, -38, 16, 15, 3, bG.ginger, bG.dark);
+  bRR(c, 8, -42, 17, 19, 5, bG.ginger, bG.dark);
+  // cab window + roof icing
+  bRR(c, -18, -35, 10, 8, 2.5, bG.candle); bGlow(c, -13, -31, 14, 0.35);
+  bRR(c, -23, -40.5, 20, 3.5, 1.75, bG.icing);
+  // icing drip line on chassis
+  c.strokeStyle = bG.icing; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(-19, -23);
+  for (let x = -19; x <= 23; x += 6) c.quadraticCurveTo(x + 1.5, -19.5 + (x % 12 ? 0 : 2), x + 3, -22.5);
+  c.stroke();
+  // DX lettering (unmirrored when the train faces left)
+  c.save(); c.translate(-3, -11.5); if (flip) c.scale(-1, 1);
+  c.fillStyle = bG.icing; c.font = 'bold 9px "Mountains of Christmas",system-ui,sans-serif'; c.textAlign = 'center';
+  c.fillText('DX', 0, 0); c.restore();
+  // robot face
+  const bl = 0.5 + 0.5 * Math.sin(t * 2.3) > 0.97 ? 0.4 : 2.2;
+  bGlow(c, 13, -34, 8, 0.4); bGlow(c, 20, -34, 8, 0.4);
+  c.fillStyle = bG.candle; c.beginPath(); c.ellipse(13, -34, 2.2, bl, 0, 0, 6.2832); c.ellipse(20, -34, 2.2, bl, 0, 0, 6.2832); c.fill();
+  c.strokeStyle = bG.icing; c.lineWidth = 1.3; c.beginPath();
+  for (let x = 12; x <= 21; x += 3) { c.moveTo(x, -28.5); c.lineTo(x, -26); }
+  c.stroke();
+  // antenna with gumdrop bulb
+  const sw = Math.sin(t * 5) * 1.6;
+  c.strokeStyle = bG.icing; c.lineWidth = 1.4; c.beginPath(); c.moveTo(16.5, -42); c.quadraticCurveTo(16.5, -49, 15 + sw, -54); c.stroke();
+  bGlow(c, 15 + sw, -55, 9, 0.35 + 0.25 * Math.sin(t * 4)); bDot(c, 15 + sw, -55, 3.2, bG.red);
+  bDot(c, 14.2 + sw, -56, 0.9, 'rgba(255,255,255,.7)');
+  // gumdrop headlight
+  bGlow(c, 25, -15, 16, 0.8); bDot(c, 25, -15, 4.6, bG.gold); bDot(c, 24, -16.3, 1.3, '#fff6e6');
+  // peppermint wheels + coupler
+  bWheel(c, -14, -5, 5.2, wa); bWheel(c, 1, -5, 5.2, wa); bWheel(c, 16, -5, 5.2, wa);
+  bRR(c, -26, -12, 6, 3, 1.5, bG.dark);
+}
+
+function bCar(c, i, wa) {
+  const bc = [bG.red, bG.blue, bG.green][i % 3], cg = [[bG.gold, bG.pink, bG.mint], [bG.red, bG.gold, bG.green], [bG.blue, bG.pink, bG.gold]][i % 3];
+  bRR(c, -17, -20, 34, 13, 3, bc, 'rgba(0,0,0,.25)');
+  bRR(c, -18, -21.5, 36, 3.5, 1.75, bG.icing);
+  bRR(c, -13, -16.5, 8, 6, 2, bG.candle); bRR(c, 5, -16.5, 8, 6, 2, bG.candle);
+  bGlow(c, -9, -13.5, 11, 0.3); bGlow(c, 9, -13.5, 11, 0.3);
+  for (let j = 0; j < 3; j++) bGumdrop(c, -9 + j * 9, -21.5, 4.3, cg[j]);
+  bWheel(c, -10, -5, 4.8, wa); bWheel(c, 10, -5, 4.8, wa);
+  bRR(c, 17, -12, 6, 3, 1.5, bG.dark); bRR(c, -23, -12, 6, 3, 1.5, bG.dark);
+}
+
+V.motionInit = function () {
+  const w = V.w || 800, h = V.h || 600;
+  bBase = Math.min(220, Math.max(40, Math.round(w * h / 4200)));
+  bMax = Math.min(600, Math.round(bBase * 2.75));
+  bF = [];
+  for (let i = 0; i < bMax; i++) {
+    const z = bZ[i % 5];
+    bF.push({ x: Math.random() * w, y: Math.random() * h, z,
+      r: [bRnd(0.8, 1.3), bRnd(1.4, 2.1), bRnd(2.4, 3.4)][z],
+      vy: [bRnd(22, 38), bRnd(42, 68), bRnd(80, 120)][z], ph: Math.random() * 6.28, sw: bRnd(0.6, 1.6) });
+  }
+  bSmoke = []; bHT = []; bEm = 0;
+  V.train.u = 0.1; V.train.speed = 0.02;
+};
+
+function bCount() {
+  const k = Math.max(0, Math.min(1, (V.snow.intensity - 1) / 3));
+  const n = bBase + (bMax - bBase) * k;
+  return Math.round(V.reduced ? n * 0.35 : n);
+}
+function bPuff(x, y, layer, warm, big) {
+  if (bSmoke.length > 90) bSmoke.shift();
+  bSmoke.push({ x, y, vx: bRnd(-3, 3), vy: -bRnd(14, 26), t: 0, life: bRnd(2.2, 3.4), r: big ? 3.6 : 2.6, layer, warm });
+}
+
+V.motionUpdate = function (dt) {
+  const S = V.snow, T = V.train, tm = V.time || 0;
+  if (S.boostLeft > 0) S.boostLeft = Math.max(0, S.boostLeft - dt);
+  const tgt = S.boostLeft > 0 ? 4 : 1;
+  S.intensity += (tgt - S.intensity) * Math.min(1, dt * (tgt > S.intensity ? 1.6 : 0.7));
+  if (Math.abs(S.intensity - tgt) < 0.01) S.intensity = tgt;
+  if (V.reduced) { bSmoke.length = 0; return; }
+
+  const w = V.w || 800, h = V.h || 600, n = Math.min(bCount(), bF.length);
+  const wind = Math.sin(tm * 0.17) * 8 + (S.intensity - 1) * 9, fall = 0.6 + 0.4 * S.intensity;
+  for (let i = 0; i < n; i++) {
+    const f = bF[i];
+    f.y += f.vy * fall * dt;
+    f.x += (Math.sin(tm * f.sw + f.ph) * (6 + f.z * 6) + wind * (0.4 + f.z * 0.5)) * dt;
+    if (f.y > h + 6) { f.y = -6; f.x = Math.random() * w; }
+    if (f.x > w + 6) f.x = -6; else if (f.x < -6) f.x = w + 6;
+  }
+
+  const tr = V.track;
+  if (tr && tr.len) {
+    const K = bK();
+    T.speed = 64 * K / tr.len;
+    T.u = (T.u + T.speed * dt) % 1;
+    bEm -= dt;
+    if (bEm <= 0) {
+      bEm = 0.16;
+      const p = tr.pointAt(T.u), q = bLoc(p, K, 2, -38);
+      bPuff(q[0], q[1], p.layer, false, true);
+    }
+  }
+  const hs = V.houses || [];
+  if (bHT.length !== hs.length) bHT = hs.map(() => Math.random() * 1.2);
+  for (let i = 0; i < hs.length; i++) {
+    bHT[i] -= dt * (hs[i].lit ? 2 : 1);
+    if (bHT[i] <= 0 && hs[i].chimney) {
+      bHT[i] = bRnd(1, 1.7);
+      bPuff(hs[i].chimney.x + bRnd(-1, 1), hs[i].chimney.y, 'front', hs[i].lit, hs[i].lit);
+    }
+  }
+  for (let i = bSmoke.length - 1; i >= 0; i--) {
+    const s = bSmoke[i]; s.t += dt;
+    if (s.t >= s.life) { bSmoke.splice(i, 1); continue; }
+    s.x += (s.vx + wind * 0.5) * dt; s.y += s.vy * dt; s.vy *= 1 - 0.25 * dt; s.r += dt * 4.5;
+  }
+};
+
+V.drawTrain = function (c, layer) {
+  const tr = V.track;
+  if (!tr || !tr.len) return;
+  const K = bK(), u = V.train.u, d = u * tr.len;
+  const offs = [0, 44, 84, 124].slice(0, (V.w || 800) >= 600 ? 4 : 3);
+  for (let i = offs.length - 1; i >= 0; i--) {
+    const p = tr.pointAt((((u - offs[i] * K / tr.len) % 1) + 1) % 1);
+    if (p.layer !== layer) continue;
+    const flip = Math.cos(p.a) < 0, a = flip ? p.a - Math.PI : p.a;
+    const bob = V.reduced ? 0 : Math.sin(V.time * 13 + i * 2) * 0.35;
+    c.save(); c.translate(p.x, p.y + bob); c.rotate(a); c.scale(flip ? -K : K, K);
+    const wa = d / (5 * K);
+    if (i === 0) bLoco(c, flip, wa); else bCar(c, i - 1, wa);
+    c.restore();
+  }
+  for (const s of bSmoke) {
+    if (s.layer !== layer) continue;
+    const k = s.t / s.life, a = (k < 0.1 ? k * 10 : 1 - (k - 0.1) / 0.9) * (s.warm ? 0.5 : 0.42);
+    bDot(c, s.x, s.y, s.r, (s.warm ? 'rgba(255,236,205,' : 'rgba(238,243,255,') + a.toFixed(3) + ')');
+  }
+};
+
+V.drawSnow = function (c) {
+  const S = V.snow, n = Math.min(bCount(), bF.length), hz = (S.intensity - 1) / 3;
+  if (hz > 0.01) { c.fillStyle = 'rgba(199,211,238,' + (hz * 0.1).toFixed(3) + ')'; c.fillRect(0, 0, V.w || 0, V.h || 0); }
+  const al = [0.5, 0.75, 0.95];
+  c.fillStyle = bG.snow;
+  for (let z = 0; z < 3; z++) {
+    c.globalAlpha = al[z]; c.beginPath();
+    for (let i = 0; i < n; i++) {
+      const f = bF[i];
+      if (f.z !== z) continue;
+      c.moveTo(f.x + f.r, f.y); c.arc(f.x, f.y, f.r, 0, 6.2832);
+    }
+    c.fill();
+  }
+  c.globalAlpha = 1;
+};
+
+// ---- Agent C: boot, loop, input, accessibility ----
+const cv = document.getElementById('scene'), cctx = cv.getContext('2d'),
+  cApp = document.getElementById('app'), cHs = document.getElementById('hotspots'),
+  cBub = document.getElementById('bubble'), cSay = document.getElementById('say'),
+  cBtn = document.getElementById('snowBtn');
+const cLines = [
+  'Fresh gingerbread, hot cocoa, all aboard!',
+  'The Droid Express is running right on time!',
+  'Sprinkles on the roof, cocoa on the stove.',
+  'Come in from the snow, the kettle is on!',
+  'Every gumdrop here was lit by hand.',
+  'Toot toot! Cookies for the whole village!',
+  'Peppermint porch lights make winter nights glow.',
+  'Warm windows, warm hearts, warm cinnamon.',
+  'Careful, the icing is still wet!',
+  'Look, the Droid Express just chugged past!'
+];
+let cDpr = 1, cLast = null, cRaf = 0, cRt = 0, cBt = 0, cBooted = false,
+  cLine = Math.floor(Math.random() * cLines.length), cHard = false, cSz = '';
+const cMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+function cSize() {
+  const r = cApp.getBoundingClientRect();
+  V.w = Math.max(1, Math.round(r.width));
+  V.h = Math.max(1, Math.round(r.height));
+  cDpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(V.w * cDpr);
+  cv.height = Math.round(V.h * cDpr);
+  cSz = V.w + 'x' + V.h + '@' + cDpr;
+}
+
+function cLabel(h, b) {
+  b.setAttribute('aria-label', h.name + (h.lit ? ', lights on' : ', lights off'));
+  b.setAttribute('aria-pressed', h.lit ? 'true' : 'false');
+}
+
+function cSync() {
+  const fid = document.activeElement && document.activeElement.parentNode === cHs ? document.activeElement.dataset.id : null;
+  cHs.textContent = '';
+  (V.houses || []).forEach(h => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.id = h.id;
+    b.style.cssText = 'left:' + h.x + 'px;top:' + h.y + 'px;width:' + h.w + 'px;height:' + h.h + 'px';
+    cLabel(h, b);
+    b.addEventListener('click', () => cToggle(h, b));
+    cHs.appendChild(b);
+    if (fid !== null && String(h.id) === fid) b.focus({ preventScroll: true });
+  });
+}
+
+function cRelayout() {
+  const lit = (V.houses || []).map(h => h.lit);
+  cSize();
+  V.layout();
+  V.motionInit();
+  (V.houses || []).forEach((h, i) => { if (lit[i] && V.setLit) V.setLit(h, true); });
+  cSync();
+  cHide();
+}
+
+function cHide() { clearTimeout(cBt); cBub.classList.remove('on'); }
+
+function cShow(h, txt) {
+  cBub.textContent = txt;
+  cBub.classList.remove('on');
+  const bw = cBub.offsetWidth, bh = cBub.offsetHeight, m = 8;
+  let x = Math.min(Math.max(h.cx - bw / 2, m), Math.max(m, V.w - bw - m));
+  let y = h.y - bh - 14;
+  const tb = document.getElementById('top').getBoundingClientRect().bottom + 6;
+  if (y < tb) y = Math.min(tb, V.h - bh - m);
+  cBub.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+  cBub.style.setProperty('--tx', Math.round(Math.min(Math.max(h.cx - x, 22), bw - 22)) + 'px');
+  void cBub.offsetWidth;
+  cBub.classList.add('on');
+  clearTimeout(cBt);
+  cBt = setTimeout(cHide, 3500);
+}
+
+function cToggle(h, b) {
+  const on = !h.lit;
+  V.setLit(h, on);
+  cLabel(h, b);
+  if (on) {
+    const t = cLines[cLine++ % cLines.length];
+    cShow(h, t);
+    cSay.textContent = '';
+    setTimeout(() => { cSay.textContent = h.name + ': ' + t; }, 30);
+  } else {
+    cHide();
+    cSay.textContent = h.name + ' lights off.';
+  }
+}
+
+function cFrame(t) {
+  cRaf = requestAnimationFrame(cFrame);
+  const dt = cLast == null ? 0 : Math.min(0.05, Math.max(0, (t - cLast) / 1000));
+  cLast = t;
+  V.time += dt;
+  V.update(dt);
+  V.motionUpdate(dt);
+  cctx.setTransform(cDpr, 0, 0, cDpr, 0, 0);
+  V.drawBack(cctx);
+  V.drawTrack(cctx, 'back');
+  V.drawTrain(cctx, 'back');
+  V.drawHouses(cctx);
+  V.drawTrack(cctx, 'front');
+  V.drawTrain(cctx, 'front');
+  V.drawFront(cctx);
+  V.drawSnow(cctx);
+  const hard = !!(V.snow && V.snow.boostLeft > 0);
+  if (hard !== cHard) {
+    cHard = hard;
+    cBtn.setAttribute('aria-pressed', hard ? 'true' : 'false');
+    cBtn.textContent = hard ? 'Snowing hard\u2026' : 'Make it snow harder';
+    cBtn.classList.toggle('hard', hard);
+  }
+}
+
+function cStart() { if (!cRaf && !document.hidden) { cLast = null; cRaf = requestAnimationFrame(cFrame); } }
+function cStop() { cancelAnimationFrame(cRaf); cRaf = 0; }
+
+function cResize() {
+  clearTimeout(cRt);
+  cRt = setTimeout(() => {
+    const r = cApp.getBoundingClientRect();
+    const k = Math.round(r.width) + 'x' + Math.round(r.height) + '@' + Math.min(2, window.devicePixelRatio || 1);
+    if (k !== cSz) cRelayout();
+  }, 120);
+}
+
+V.time = V.time || 0;
+V.boot = function () {
+  if (cBooted) return;
+  cBooted = true;
+  V.reduced = !!(cMq && cMq.matches);
+  document.documentElement.classList.toggle('rm', V.reduced);
+  const onRm = () => {
+    V.reduced = !!cMq.matches;
+    document.documentElement.classList.toggle('rm', V.reduced);
+    V.motionInit();
+  };
+  if (cMq) (cMq.addEventListener ? cMq.addEventListener('change', onRm) : cMq.addListener(onRm));
+  window.addEventListener('resize', cResize);
+  window.addEventListener('orientationchange', cResize);
+  if (window.ResizeObserver) new ResizeObserver(cResize).observe(cApp);
+  document.addEventListener('visibilitychange', () => document.hidden ? cStop() : cStart());
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') cHide(); });
+  cv.addEventListener('pointerdown', e => {
+    const r = cv.getBoundingClientRect(), h = V.houseAt(e.clientX - r.left, e.clientY - r.top);
+    if (h) cToggle(h, cHs.children[V.houses.indexOf(h)] || document.createElement('button'));
+    else cHide();
+  });
+  cBtn.addEventListener('click', () => { V.snow.boost(); });
+  cRelayout();
+  cStart();
+};
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => V.boot());
+else V.boot();
+
+})();
+</script>
+</body>
+</html>
